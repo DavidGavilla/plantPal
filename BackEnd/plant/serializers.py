@@ -7,7 +7,7 @@ class plantsSerializer(serializers.ModelSerializer):
     class Meta:
         model = plants
         fields = ['id', 'name', 'cientific_name', 'Date_added', 'user', 'plant_photo']
-        read_only_fields = ['id', 'Date_added']
+        read_only_fields = ['id', 'Date_added', 'user']
 
 
 class plantPhotoSerializer(serializers.ModelSerializer):

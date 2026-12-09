@@ -19,7 +19,7 @@ All URLs are prefixed with /api/ (see BackEnd/urls.py).
 """
 
 from rest_framework import generics
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -36,7 +36,7 @@ class PlantListApiView(generics.ListAPIView):
     """GET /api/plants/ -> every plant, from all users."""
     queryset = plants.objects.all()
     serializer_class = plantsSerializer
-
+    permission_classes = [IsAuthenticated]
 
 class UserPlantListApiView(generics.ListAPIView):
     """GET /api/user_plants/ -> only the logged-in user's plants."""
@@ -54,7 +54,7 @@ class UserPlantPhotoListApiView(generics.ListAPIView):
     """GET /api/user_plant_photos/ -> only photos of the logged-in user's plants."""
     # select_related('plant') loads each photo's plant in the same query,
     # because the filter below goes through the plant to reach the user.
-    queryset = plants.objects.select_related('photos')
+    queryset = plantPhoto.objects.select_related('plant')
     serializer_class = plantPhotoSerializer
     permission_classes = [IsAuthenticated]
 
@@ -70,23 +70,27 @@ class PlantByIdApiView(generics.RetrieveAPIView):
     queryset = plants.objects.all()
     serializer_class = plantsSerializer
     lookup_field = 'id'  # the URL uses <uuid:id> instead of the default <pk>
-
+    permission_classes = [IsAuthenticated]
 
 @api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def create_plant(request):
-    """POST -> create a plant from the JSON body. Not connected to a URL yet."""
+    """POST /api/plants/create/ -> create a plant for the logged-in user."""
     serializer = plantsSerializer(data=request.data)
     if serializer.is_valid():
-        serializer.save()
+        # The owner always comes from the login, never from the JSON body.
+        serializer.save(user=request.user)
         return Response(serializer.data, status=201)  # 201 = created
     return Response(serializer.errors, status=400)    # 400 = invalid data
 
 
 @api_view(['PUT'])
+@permission_classes([IsAuthenticated])
 def update_plant(request, id):
-    """PUT -> replace a plant's fields with the JSON body. Not connected to a URL yet."""
+    """PUT /api/plants/<id>/update/ -> replace one of the logged-in user's plants."""
     try:
-        plant = plants.objects.get(id=id)
+        # Filtering by user means other users' plants answer 404.
+        plant = plants.objects.get(id=id, user=request.user)
     except plants.DoesNotExist:
         return Response({'error': 'Plant not found'}, status=404)
 
@@ -112,6 +116,7 @@ def update_plant(request, id):
 
 class PlantPhotoListApiView(generics.ListAPIView):
     """GET /api/plant_photos/ -> every photo, from all users."""
+    permission_classes = [IsAuthenticated]
     queryset = plantPhoto.objects.all()
     serializer_class = plantPhotoSerializer
 
@@ -125,12 +130,14 @@ class PlantPhotoListApiView(generics.ListAPIView):
 
 class plantWithDiagnosisListApiView(generics.ListAPIView):
     """GET /api/plants_with_diagnosis_list/ -> every plant with its diagnoses."""
+    permission_classes = [IsAuthenticated]
     queryset = plants.objects.prefetch_related('diagnosis')
     serializer_class = plantDiagnosisSerializer
 
 
 class UserPlantWithDiagnosisListApiView(generics.ListAPIView):
     """GET /api/user_plants_with_diagnosis/ -> the logged-in user's plants with their diagnoses."""
+    permission_classes = [IsAuthenticated]
     queryset = plants.objects.prefetch_related('diagnosis')
     serializer_class = plantDiagnosisSerializer
     permission_classes = [IsAuthenticated]
@@ -142,6 +149,7 @@ class UserPlantWithDiagnosisListApiView(generics.ListAPIView):
 
 class PlantWithDiagnosisByIdApiView(generics.RetrieveAPIView):
     """GET /api/plants_with_diagnosis/<id>/ -> one plant with its diagnoses."""
+    permission_classes = [IsAuthenticated]
     queryset = plants.objects.prefetch_related('diagnosis')
     serializer_class = plantDiagnosisSerializer
     lookup_field = 'id'
