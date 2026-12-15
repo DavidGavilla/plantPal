@@ -1,9 +1,13 @@
 from django.urls import path
+
 from . import views
 
+# Every path here is prefixed with /api/ (see BackEnd/urls.py).
 urlpatterns = [
-    path('diagnoses/', views.diagnosisListApiView.as_view(), name='diagnosis_list'),
-    path('diagnoses/<uuid:id>/', views.diagnosisByIdApiView.as_view(), name='diagnosis_by_id'),
-    path('user_diagnoses/', views.userdiagnosisListApiView.as_view(), name='user_diagnosis_list'),
-    path('diagnoses_with_problems/<uuid:id>/', views.userDiagnosisWithDiagnosisProblemSerializerByIdApiView.as_view(), name='diagnosis_with_problems_by_id'),
+    # ---- My data (logged-in user) ----
+    path('user_diagnoses/', views.UserDiagnosisListApiView.as_view(), name='user_diagnoses'),
+    path('user_diagnoses/<uuid:id>/', views.UserDiagnosisDetailApiView.as_view(), name='user_diagnosis_detail'),
+
+    # ---- Admin only (everyone's data) ----
+    path('diagnoses/', views.DiagnosisListApiView.as_view(), name='diagnosis_list'),
 ]

@@ -22,3 +22,5 @@ class plantDiagnosisSerializer(serializers.ModelSerializer):
         model = plants
         fields = ['id', 'name', 'cientific_name', 'Date_added', 'user', 'plant_photo', 'diagnosis']
         read_only_fields = ['id', 'Date_added'] 
+
+
