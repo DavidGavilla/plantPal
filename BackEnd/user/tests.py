@@ -54,6 +54,28 @@ class RegisterLogsInTests(APITestCase):
         self.assertEqual(User.objects.count(), 1)
 
 
+class TimezoneTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email='ana@example.com', password=PASSWORD)
+        self.client.force_authenticate(self.user)
+
+    def test_default_timezone_is_utc(self):
+        self.assertEqual(self.client.get(reverse('me')).data['timezone'], 'UTC')
+
+    def test_valid_timezone_is_saved(self):
+        response = self.client.patch(reverse('me'), {'timezone': 'Europe/Madrid'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.timezone, 'Europe/Madrid')
+
+    def test_invalid_timezone_is_rejected(self):
+        response = self.client.patch(reverse('me'), {'timezone': 'Mars/Olympus'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('timezone', response.data)
+
+
 class LoginRefreshLogoutTests(APITestCase):
     def setUp(self):
         User.objects.create_user(email='leo@example.com', password=PASSWORD)

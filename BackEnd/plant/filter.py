@@ -1,9 +1,14 @@
-from django_filters import filterset
+from django_filters import FilterSet
 
-class plantFilter(filterset.FilterSet):
+from .models import Plant
+
+
+class PlantFilter(FilterSet):
     class Meta:
-        fields= {
+        # Without `model`, django-filter ignores the `fields` dict and builds no filters.
+        model = Plant
+        fields = {
             'name': ['iexact', 'icontains'],
-            'cientific_name': ['iexact', 'icontains'],
-            'Date_added': ['gt','lt'],
+            'scientific_name': ['iexact', 'icontains'],
+            'date_added': ['gt', 'lt'],
         }

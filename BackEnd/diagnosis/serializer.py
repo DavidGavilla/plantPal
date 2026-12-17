@@ -1,29 +1,32 @@
 from rest_framework import serializers
-from .models import diagnosis, diagnosisProblem
+
+from .models import Diagnosis, DiagnosisProblem
+
+DIAGNOSIS_FIELDS = [
+    'id', 'photo', 'description', 'health_probability', 'health_status',
+    'ai_provider', 'raw_ai_response', 'created_at',
+]
 
 
-DIAGNOSIS_FIELDS = ['id', 'name', 'description', 'plant', 'healthProbability', 'healthStatus', 'aiProvider', 'rawAiResponse', 'createdAt']
-
-
-class diagnosisSerializer(serializers.ModelSerializer):
+class DiagnosisSerializer(serializers.ModelSerializer):
     class Meta:
-        model = diagnosis
+        model = Diagnosis
         fields = DIAGNOSIS_FIELDS
         read_only_fields = DIAGNOSIS_FIELDS
 
 
-class diagnosisProblemSerializer(serializers.ModelSerializer):
+class DiagnosisProblemSerializer(serializers.ModelSerializer):
     class Meta:
-        model = diagnosisProblem
-        fields = ['id', 'diagnosis', 'problemName', 'probability', 'description', 'treatment', 'prevention', 'severity']
+        model = DiagnosisProblem
+        fields = ['id', 'diagnosis', 'problem_name', 'probability', 'description', 'treatment', 'prevention', 'severity']
         read_only_fields = fields
 
 
-class diagnosisWithDiagnosisProblemSerializer(serializers.ModelSerializer):
-    # Nests the diagnosis's problems (related_name='diagnosisProblems' in the model).
-    diagnosisProblems = diagnosisProblemSerializer(many=True, read_only=True)
+class DiagnosisWithProblemsSerializer(serializers.ModelSerializer):
+    # Nests the diagnosis's problems (related_name='problems' in the model).
+    problems = DiagnosisProblemSerializer(many=True, read_only=True)
 
     class Meta:
-        model = diagnosis
-        fields = DIAGNOSIS_FIELDS + ['diagnosisProblems']
+        model = Diagnosis
+        fields = DIAGNOSIS_FIELDS + ['problems']
         read_only_fields = fields

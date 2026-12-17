@@ -1,5 +1,8 @@
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 # AbstractUser already provides username (unique) and password (stored hashed),
@@ -32,6 +35,14 @@ phone_validator = RegexValidator(
 )
 
 
+def validate_timezone(value: str) -> None:
+    """Accepts only real IANA time zone names, e.g. 'Europe/Madrid'."""
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValidationError(f'"{value}" is not a valid time zone (e.g. Europe/Madrid).')
+
+
 class User(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     username = None                                   # removed: we log in with email
@@ -40,6 +51,9 @@ class User(AbstractUser):
     last_name = models.CharField(max_length=150)      # required
     phone_number = models.CharField(max_length=16, blank=True, validators=[phone_validator])
     profile_image = models.ImageField(upload_to='profile_images/', blank=True)
+    # Local time zone: "photo once a day" or "water only 6-9h" depend on it.
+    # The frontend can send the browser's: Intl.DateTimeFormat().resolvedOptions().timeZone
+    timezone = models.CharField(max_length=64, default='UTC', validators=[validate_timezone])
     # password is inherited from AbstractUser and always stores a hash
 
     USERNAME_FIELD = 'email'                          # what you log in with (admin, JWT...)

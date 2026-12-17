@@ -7,5 +7,6 @@ drf-spectacular==0.30.0
 pillow==12.3.0
 PyJWT==2.15.1
 python-dotenv==1.2.2
+redis==8.2.1
 sqlparse==0.6.1
 tzdata==2026.6

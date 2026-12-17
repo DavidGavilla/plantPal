@@ -18,9 +18,10 @@ Any other method answers 405 Method Not Allowed automatically.
 
 Two families of views
 ---------------------
-  - "User..." views: only the logged-in user's data. OwnedByUserMixin
-    (core/mixins.py) filters every query by owner, so other users' rows
-    answer 404.
+  - "User..." views: only the plants the logged-in user is a member of.
+    PlantAccessMixin (membership/access.py) filters every query by
+    membership, so other users' rows answer 404. Any member can read;
+    only owners can create, edit or delete (viewers get 403).
   - Admin views: everyone's data, only for staff users (IsAdminUser).
 
 PUT vs PATCH: PUT replaces the object, so every required field must be sent.
@@ -30,82 +31,84 @@ All URLs are prefixed with /api/ (see BackEnd/urls.py).
 """
 
 # Third-party packages (django-filter, DRF), alphabetical.
-from django_filters.rest_framework import DjangoFilterBackend
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# from django.db import transaction
+# from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, generics, viewsets
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAdminUser
 
 # This project's apps.
-from core.mixins import OwnedByUserMixin
-from plant.filter import plantFilter
-from plant.models import plantPhoto, plants
-from plant.serializers import plantDiagnosisSerializer, plantPhotoSerializer, plantsSerializer
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# from membership.access import PlantAccessMixin, require_owner
+# from membership.models import Membership
+from plant.filter import PlantFilter
+from plant.models import Plant, PlantPhoto
+from plant.serializers import PlantDiagnosisSerializer, PlantPhotoSerializer, PlantSerializer
 
-# =============================================================================
-# MY PLANTS (logged-in user)
-# =============================================================================
-
-class PlantViewSet(viewsets.ModelViewSet):
-    queryset = plants.objects.all().order_by('-Date_added')
-    permission_classes = [IsAuthenticated]
-    serializer_class = plantsSerializer
-    pagination_class = PageNumberPagination
-    filterset_class = plantFilter
-    filter_backends = [
-        DjangoFilterBackend,
-        filters.SearchFilter,
-    ]
-    search_fields = ['name', 'cientific_name']
-
-    def get_queryset(self):
-        return super().get_queryset().filter(user=self.request.user)
-
-    def perform_create(self, serializer_class):
-        serializer_class.save(user = self.request.user)
-
-
-    
-
-# =============================================================================
-# MY PLANT PHOTOS (logged-in user)
-# A photo has no user field: its owner is its plant's user -> 'plant__user'.
-# Photos are uploaded or deleted, never edited, so there is no PUT/PATCH.
-# =============================================================================
-
-class UserPlantPhotoListCreateApiView(OwnedByUserMixin, generics.ListCreateAPIView):
-    """
-    GET  /api/user_plant_photos/  -> photos of my plants
-    POST /api/user_plant_photos/  -> upload a photo to one of my plants.
-                                     Send it as multipart/form-data with the
-                                     fields `plant` (its id) and `photo` (the file).
-    """
-    # select_related('plant') loads each photo's plant in the same query,
-    # because the owner filter goes through the plant.
-    queryset = plantPhoto.objects.select_related('plant')
-    serializer_class = plantPhotoSerializer
-    permission_classes = [IsAuthenticated]
-    owner_field = 'plant__user'
-
-    def perform_create(self, serializer):
-        # The body says which plant the photo is for. The owner filter only
-        # protects reads, so check here that the chosen plant is mine;
-        # otherwise anyone could add photos to someone else's plant.
-        if serializer.validated_data['plant'].user != self.request.user:
-            raise PermissionDenied("You can only add photos to your own plants.")
-        serializer.save()
-
-
-class UserPlantPhotoDetailApiView(OwnedByUserMixin, generics.RetrieveDestroyAPIView):
-    """
-    GET    /api/user_plant_photos/<id>/  -> one photo of my plants
-    DELETE /api/user_plant_photos/<id>/  -> delete it (204)
-    """
-    queryset = plantPhoto.objects.select_related('plant')
-    serializer_class = plantPhotoSerializer
-    permission_classes = [IsAuthenticated]
-    owner_field = 'plant__user'
-    lookup_field = 'id'
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# # =============================================================================
+# # MY PLANTS (logged-in user)
+# # =============================================================================
+#
+# class PlantViewSet(PlantAccessMixin, viewsets.ModelViewSet):
+#     queryset = Plant.objects.all().order_by('-date_added')
+#     plant_path = ''   # this model IS the plant
+#     serializer_class = PlantSerializer
+#     pagination_class = PageNumberPagination
+#     filterset_class = PlantFilter
+#     filter_backends = [
+#         DjangoFilterBackend,
+#         filters.SearchFilter,
+#     ]
+#     search_fields = ['name', 'scientific_name']
+#
+#     def perform_create(self, serializer):
+#         # atomic: the plant and its owner membership are saved together or not
+#         # at all. A plant with no owner would be invisible to everyone.
+#         with transaction.atomic():
+#             plant = serializer.save(created_by=self.request.user)
+#             Membership.objects.create(user=self.request.user, plant=plant, role=Membership.Role.OWNER)
+#
+#
+# # =============================================================================
+# # MY PLANT PHOTOS (logged-in user)
+# # A photo has no user field: access goes through its plant -> plant_path = 'plant'.
+# # Photos are uploaded or deleted, never edited, so there is no PUT/PATCH.
+# # =============================================================================
+#
+# class UserPlantPhotoListCreateApiView(PlantAccessMixin, generics.ListCreateAPIView):
+#     """
+#     GET  /api/user_plant_photos/  -> photos of my plants
+#     POST /api/user_plant_photos/  -> upload a photo to one of my plants.
+#                                      Send it as multipart/form-data with the
+#                                      fields `plant` (its id) and `photo` (the file).
+#     """
+#     # select_related('plant') loads each photo's plant in the same query,
+#     # because the owner filter goes through the plant.
+#     queryset = PlantPhoto.objects.select_related('plant')
+#     serializer_class = PlantPhotoSerializer
+#     plant_path = 'plant'
+#
+#     def perform_create(self, serializer):
+#         # The body says which plant the photo is for. The membership filter only
+#         # protects reads, so check here that I own the chosen plant;
+#         # otherwise anyone (or a viewer) could add photos to it.
+#         require_owner(self.request.user, serializer.validated_data['plant'],
+#                       "You can only add photos to plants you own.")
+#         serializer.save()
+#
+#
+# class UserPlantPhotoDetailApiView(PlantAccessMixin, generics.RetrieveDestroyAPIView):
+#     """
+#     GET    /api/user_plant_photos/<id>/  -> one photo of my plants (any member)
+#     DELETE /api/user_plant_photos/<id>/  -> delete it (204, owners only)
+#     """
+#     queryset = PlantPhoto.objects.select_related('plant')
+#     serializer_class = PlantPhotoSerializer
+#     plant_path = 'plant'
+#     lookup_field = 'id'
 
 
 # =============================================================================
@@ -114,29 +117,29 @@ class UserPlantPhotoDetailApiView(OwnedByUserMixin, generics.RetrieveDestroyAPIV
 
 class PlantListApiView(generics.ListAPIView):
     """GET /api/plants/ -> every plant, from all users."""
-    queryset = plants.objects.all()
-    serializer_class = plantsSerializer
+    queryset = Plant.objects.all()
+    serializer_class = PlantSerializer
     permission_classes = [IsAdminUser]
 
 
 class PlantPhotoListApiView(generics.ListAPIView):
     """GET /api/plant_photos/ -> every photo, from all users."""
-    queryset = plantPhoto.objects.all()
-    serializer_class = plantPhotoSerializer
+    queryset = PlantPhoto.objects.all()
+    serializer_class = PlantPhotoSerializer
     permission_classes = [IsAdminUser]
 
 
 class PlantWithDiagnosisListApiView(generics.ListAPIView):
     """GET /api/plants_with_diagnosis/ -> every plant with its diagnoses."""
-    queryset = plants.objects.prefetch_related('diagnosis')
-    serializer_class = plantDiagnosisSerializer
+    queryset = Plant.objects.prefetch_related('photos__diagnoses')
+    serializer_class = PlantDiagnosisSerializer
     permission_classes = [IsAdminUser]
 
 
 class PlantWithDiagnosisByIdApiView(generics.RetrieveAPIView):
     """GET /api/plants_with_diagnosis/<id>/ -> any plant with its diagnoses."""
-    queryset = plants.objects.prefetch_related('diagnosis')
-    serializer_class = plantDiagnosisSerializer
+    queryset = Plant.objects.prefetch_related('photos__diagnoses')
+    serializer_class = PlantDiagnosisSerializer
     permission_classes = [IsAdminUser]
     lookup_field = 'id'
 

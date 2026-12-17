@@ -43,12 +43,15 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    # FIX: 'core' goes BEFORE staticfiles. When two apps define the same command,
+    # Django uses the one listed first, so our runserver (port 8999) wins.
+    'core',
     'django.contrib.staticfiles',
     'plant',
     'user',
     'diagnosis',
     'schedule',
-    'core',
+    'workspace',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'drf_spectacular',
@@ -94,6 +97,18 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+
+# Cache: Redis (runs in Docker: `docker start plantpal-redis`, port 6379).
+# Django's built-in Redis backend; it needs the `redis` package (requirements.txt).
+# Keys show up in redis-cli as plantpal:1:<key> (KEY_PREFIX:VERSION:key).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/1'),
+        'KEY_PREFIX': 'plantpal',
+        'TIMEOUT': 300,  # default TTL in seconds when cache.set() gets none
     }
 }
 

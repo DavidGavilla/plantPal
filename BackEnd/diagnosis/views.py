@@ -6,43 +6,45 @@ endpoint is still to be built). So users can only read and delete their own
 diagnoses, and the generic views chosen below enforce that: any POST, PUT or
 PATCH answers 405 Method Not Allowed automatically.
 
-A diagnosis has no user field: its owner is its plant's user, so the user
-views set owner_field = 'plant__user' (see core/mixins.py).
+A diagnosis has no user field: access goes through the plant of its photo,
+so the user views set plant_path = 'photo__plant' (see membership/access.py).
+Any member of the plant can read; only owners can delete.
 
 All URLs are prefixed with /api/ (see BackEnd/urls.py).
 """
 
 from rest_framework import generics
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAdminUser
 
-from core.mixins import OwnedByUserMixin
-from diagnosis.models import diagnosis
-from diagnosis.serializer import diagnosisSerializer, diagnosisWithDiagnosisProblemSerializer
-
-
-# =============================================================================
-# MY DIAGNOSES (logged-in user)
-# =============================================================================
-
-class UserDiagnosisListApiView(OwnedByUserMixin, generics.ListAPIView):
-    """GET /api/user_diagnoses/ -> diagnoses of my plants (without their problems)."""
-    queryset = diagnosis.objects.all()
-    serializer_class = diagnosisSerializer
-    permission_classes = [IsAuthenticated]
-    owner_field = 'plant__user'
+from diagnosis.models import Diagnosis
+from diagnosis.serializer import DiagnosisSerializer, DiagnosisWithProblemsSerializer
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# from membership.access import PlantAccessMixin
 
 
-class UserDiagnosisDetailApiView(OwnedByUserMixin, generics.RetrieveDestroyAPIView):
-    """
-    GET    /api/user_diagnoses/<id>/ -> one of my diagnoses, with its problems
-    DELETE /api/user_diagnoses/<id>/ -> delete it (204); its problems go too
-    """
-    # prefetch_related loads the diagnosis's problems in one extra query.
-    queryset = diagnosis.objects.prefetch_related('diagnosisProblems')
-    serializer_class = diagnosisWithDiagnosisProblemSerializer
-    permission_classes = [IsAuthenticated]
-    owner_field = 'plant__user'
-    lookup_field = 'id'  # the URL uses <uuid:id> instead of the default <pk>
+# DISABLED: used the deleted membership mixin. Rewrite with workspace/access.py (see the TODO list).
+# # =============================================================================
+# # MY DIAGNOSES (logged-in user)
+# # =============================================================================
+#
+# class UserDiagnosisListApiView(PlantAccessMixin, generics.ListAPIView):
+#     """GET /api/user_diagnoses/ -> diagnoses of my plants (without their problems)."""
+#     queryset = Diagnosis.objects.all()
+#     serializer_class = DiagnosisSerializer
+#     plant_path = 'photo__plant'
+#
+#
+# class UserDiagnosisDetailApiView(PlantAccessMixin, generics.RetrieveDestroyAPIView):
+#     """
+#     GET    /api/user_diagnoses/<id>/ -> one of my diagnoses, with its problems
+#     DELETE /api/user_diagnoses/<id>/ -> delete it (204, owners only); its problems go too
+#     """
+#     # select_related: the delete permission reads photo.plant.
+#     # prefetch_related loads the diagnosis's problems in one extra query.
+#     queryset = Diagnosis.objects.select_related('photo__plant').prefetch_related('problems')
+#     serializer_class = DiagnosisWithProblemsSerializer
+#     plant_path = 'photo__plant'
+#     lookup_field = 'id'  # the URL uses <uuid:id> instead of the default <pk>
 
 
 # =============================================================================
@@ -51,6 +53,6 @@ class UserDiagnosisDetailApiView(OwnedByUserMixin, generics.RetrieveDestroyAPIVi
 
 class DiagnosisListApiView(generics.ListAPIView):
     """GET /api/diagnoses/ -> every diagnosis, from all users."""
-    queryset = diagnosis.objects.all()
-    serializer_class = diagnosisSerializer
+    queryset = Diagnosis.objects.all()
+    serializer_class = DiagnosisSerializer
     permission_classes = [IsAdminUser]

@@ -1,32 +1,41 @@
-from django.db import models
 import uuid
-from plant.models import plants
+
+from django.db import models
+
+from plant.models import PlantPhoto
 
 
-class diagnosis(models.Model):
+class Diagnosis(models.Model):
+    """What the AI said about ONE photo. Its plant is photo.plant."""
 
     class HealthStatus(models.TextChoices):
-        HEALTHY = "healthy", "Healthy"                  # HealthProbability >= 0.80
+        HEALTHY = "healthy", "Healthy"                  # health_probability >= 0.80
         NEEDS_ATTENTION = "needs_attention", "Needs attention"  # 0.50 - 0.79
         UNHEALTHY = "unhealthy", "Unhealthy"            # < 0.50
         UNKNOWN = "unknown", "Unknown"                  # bad photo / not a plant
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=100)
-    description = models.TextField()
-    plant = models.ForeignKey(plants, on_delete=models.CASCADE, related_name='diagnosis')
-    healthProbability = models.DecimalField(max_digits=5, decimal_places=4)  # 0.0000 - 1.0000
-    healthStatus = models.CharField(
+    # The photo the AI analysed. Photo deleted -> its diagnoses are deleted too.
+    photo = models.ForeignKey(PlantPhoto, on_delete=models.CASCADE, related_name='diagnoses')
+    description = models.TextField()   # the AI's summary
+    health_probability = models.DecimalField(max_digits=5, decimal_places=4)  # 0.0000 - 1.0000
+    health_status = models.CharField(
         max_length=20,
         choices=HealthStatus.choices,
         default=HealthStatus.UNKNOWN,
     )
-    aiProvider = models.CharField(max_length=100, editable=False)
-    rawAiResponse = models.JSONField(editable=False)            
-    createdAt = models.DateTimeField(auto_now_add=True)         
+    ai_provider = models.CharField(max_length=100, editable=False)
+    raw_ai_response = models.JSONField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = 'diagnoses'
+
+    def __str__(self):
+        return f'{self.photo.plant} - {self.health_status}'
 
 
-class diagnosisProblem(models.Model):
+class DiagnosisProblem(models.Model):
 
     class Severity(models.TextChoices):
         LOW = "low", "Low"
@@ -34,9 +43,9 @@ class diagnosisProblem(models.Model):
         HIGH = "high", "High"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    diagnosis = models.ForeignKey(diagnosis, on_delete=models.CASCADE, related_name='diagnosisProblems')
-    problemName = models.CharField(max_length=100)
-    probability = models.DecimalField(max_digits=5, decimal_places=4)  
+    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.CASCADE, related_name='problems')
+    problem_name = models.CharField(max_length=100)
+    probability = models.DecimalField(max_digits=5, decimal_places=4)
     description = models.TextField(blank=True)
     treatment = models.TextField(blank=True)
     prevention = models.TextField(blank=True)
@@ -45,3 +54,6 @@ class diagnosisProblem(models.Model):
         choices=Severity.choices,
         default=Severity.LOW,
     )
+
+    def __str__(self):
+        return self.problem_name
